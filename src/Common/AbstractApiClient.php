@@ -170,7 +170,7 @@ abstract class AbstractApiClient extends Client
 
         $headerParts = [];
         foreach ($headers as $name => $value) {
-            $headerParts[] = sprintf("-H '%s: %s'", $name, $value);
+            $headerParts[] = sprintf("-H '%s: %s'", $name, $this->maskCredentialHeader((string) $name, (string) $value));
         }
 
         $json = $payload !== null ? json_encode($payload, JSON_UNESCAPED_SLASHES) : '';
@@ -183,5 +183,27 @@ abstract class AbstractApiClient extends Client
             implode(' ', $headerParts),
             $dataPart
         ));
+    }
+
+    /**
+     * The command is dumped to the page or the log of whoever debugs: a
+     * credential carried by a header is hidden there, its scheme (`Bearer`)
+     * kept so the reader still sees how the call authenticates.
+     */
+    protected function maskCredentialHeader(string $name, string $value): string
+    {
+        $lowerName = strtolower($name);
+
+        if (in_array($lowerName, ['authorization', 'proxy-authorization'], true)) {
+            $scheme = strstr($value, ' ', true);
+
+            return $scheme !== false ? $scheme . ' ***' : '***';
+        }
+
+        if ($lowerName === 'cookie' || preg_match('/token|secret|password|api[-_]?key/', $lowerName)) {
+            return '***';
+        }
+
+        return $value;
     }
 }

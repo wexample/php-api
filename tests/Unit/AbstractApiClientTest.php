@@ -46,6 +46,31 @@ class AbstractApiClientTest extends TestCase
         $client->requestJson(HttpMethod::GET, 'things');
     }
 
+    public function testDebugDumpHidesTheCredentials(): void
+    {
+        $client = $this->createClient([new Response(500, [], '{"error":"boom"}')]);
+        $client->setBearerToken('secret-token-value');
+        $client->setDefaultHeader('X-Api-Key', 'secret-key-value');
+        $client->setDefaultHeader('Accept', 'application/json');
+        $client->setDebugEnabled(true);
+
+        ob_start();
+
+        try {
+            $client->requestJson(HttpMethod::GET, 'things');
+            $this->fail('ApiException expected.');
+        } catch (ApiException) {
+        } finally {
+            $output = (string) ob_get_clean();
+        }
+
+        $this->assertStringContainsString('Authorization: Bearer ***', $output);
+        $this->assertStringContainsString('X-Api-Key: ***', $output);
+        $this->assertStringContainsString('Accept: application/json', $output);
+        $this->assertStringNotContainsString('secret-token-value', $output);
+        $this->assertStringNotContainsString('secret-key-value', $output);
+    }
+
     /**
      * @param array<int, mixed> $queue
      */
