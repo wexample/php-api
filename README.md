@@ -1,6 +1,6 @@
 # php_api
 
-Version: 5.0.6
+Version: 5.1.0
 
 Generic JSON API client for PHP, built on Guzzle
 
