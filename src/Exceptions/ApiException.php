@@ -39,7 +39,8 @@ final class ApiException extends \RuntimeException
     public static function fromResponse(ResponseInterface $response, ?\Throwable $previous = null): self
     {
         $statusCode = $response->getStatusCode();
-        $body = trim((string) $response->getBody());
+        // An answer written to a file opened for writing only (`sink`) cannot be read back.
+        $body = $response->getBody()->isReadable() ? trim((string) $response->getBody()) : '';
         $preview = $body === '' ? 'no response body' : substr($body, 0, 200);
 
         $message = sprintf('API responded with HTTP %d: %s', $statusCode, $preview);

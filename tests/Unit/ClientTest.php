@@ -11,6 +11,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Wexample\PhpApi\Common\Client;
@@ -72,6 +73,22 @@ class ClientTest extends TestCase
         $this->assertSame(404, $exception->getCode());
         $this->assertSame(['error' => 'missing'], $exception->getResponseData());
         $this->assertFalse($exception->isTransient());
+    }
+
+    public function testAnErrorWrittenToAFileThatCannotBeReadBackIsStillAnApiException(): void
+    {
+        $path = sys_get_temp_dir().'/php-api-sink-'.bin2hex(random_bytes(4));
+        $client = $this->createClient([new Response(503, [], Utils::streamFor(fopen($path, 'w')))]);
+
+        try {
+            $client->get('file');
+            $this->fail('An error status is raised.');
+        } catch (ApiException $exception) {
+            $this->assertSame('API responded with HTTP 503: no response body', $exception->getMessage());
+            $this->assertTrue($exception->isTransient());
+        } finally {
+            unlink($path);
+        }
     }
 
     public function testServerErrorAndRateLimitAreTransient(): void
