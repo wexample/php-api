@@ -78,10 +78,17 @@ final class ApiException extends \RuntimeException
      */
     public function isTransient(): bool
     {
-        $statusCode = $this->getCode();
+        return $this->transportFailure || self::isTransientStatus($this->getCode());
+    }
 
-        return $this->transportFailure
-            || $statusCode >= 500
+    /**
+     * Whether a status says "later": every 5xx, and the few 4xx that do. One
+     * list for every transport — what php-remote's other clients, not built
+     * on this one, ask before trying a request again.
+     */
+    public static function isTransientStatus(int $statusCode): bool
+    {
+        return $statusCode >= 500
             || in_array($statusCode, self::TRANSIENT_STATUS_CODES, true);
     }
 

@@ -109,6 +109,39 @@ class ClientOptionsTest extends TestCase
         $this->assertGreaterThan(9.0, $client->pauses[0]);
     }
 
+    public function testASingleAttemptKeepsTheShorterTimeoutAndNeverRetries(): void
+    {
+        $once = (new ClientOptions(timeout: 120, connectTimeout: 5, retries: 3, retryDelay: 2, rateLimitDelay: 1))->forSingleAttempt(10);
+
+        $this->assertSame(10.0, $once->timeout);
+        $this->assertSame(5.0, $once->connectTimeout);
+        $this->assertSame(0, $once->retries);
+        $this->assertSame(1.0, $once->rateLimitDelay);
+
+        $unbounded = (new ClientOptions())->forSingleAttempt(10);
+
+        $this->assertSame(10.0, $unbounded->timeout);
+        $this->assertSame(10.0, $unbounded->connectTimeout);
+    }
+
+    public function testAClientAskingWithOtherOptionsLeavesTheFirstAsItIs(): void
+    {
+        $client = $this->createClient([new Response(503), new Response(503), new Response(200)], new ClientOptions(retries: 1, retryDelay: 0.1));
+        $once = $client->withOptions($client->getOptions()->forSingleAttempt(10));
+
+        try {
+            $once->get('things');
+            $this->fail('ApiException expected.');
+        } catch (ApiException) {
+        }
+
+        // One request for the copy; the client itself still tries again.
+        $this->assertCount(1, $this->history);
+        $this->assertSame(1, $client->getOptions()->retries);
+        $this->assertSame(200, $client->get('things')->getStatusCode());
+        $this->assertCount(3, $this->history);
+    }
+
     public function testCheckConnectionRequestsThePingPath(): void
     {
         $client = $this->createClient([new Response(200), new Response(500)]);

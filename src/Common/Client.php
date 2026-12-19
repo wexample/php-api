@@ -86,6 +86,15 @@ class Client
     }
 
     /**
+     * The same client asking with other options — its address, key and headers
+     * kept —, this one left as it is.
+     */
+    public function withOptions(ClientOptions $options): static
+    {
+        return clone($this, ['options' => $options]);
+    }
+
+    /**
      * Whether the remote answers PING_PATH without an error status. A failure
      * of any kind is the answer, not an error: callers use it for health checks.
      */

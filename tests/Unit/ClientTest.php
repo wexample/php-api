@@ -80,6 +80,17 @@ class ClientTest extends TestCase
         $this->assertTrue($this->captureException([new Response(429)])->isTransient());
     }
 
+    public function testAStatusSaysWhetherLaterMayDo(): void
+    {
+        foreach ([408, 425, 429, 500, 503] as $statusCode) {
+            $this->assertTrue(ApiException::isTransientStatus($statusCode), (string) $statusCode);
+        }
+
+        foreach ([200, 301, 400, 404, 422] as $statusCode) {
+            $this->assertFalse(ApiException::isTransientStatus($statusCode), (string) $statusCode);
+        }
+    }
+
     public function testConnectionFailureIsTransient(): void
     {
         $exception = $this->captureException([

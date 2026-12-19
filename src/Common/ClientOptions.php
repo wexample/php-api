@@ -27,4 +27,20 @@ final readonly class ClientOptions
         public float $rateLimitDelay = 0.0,
     ) {
     }
+
+    /**
+     * The same options for one attempt answering within $timeout: what a health
+     * check asks with, a status page never waiting on a remote that retries.
+     * A shorter timeout of its own is kept.
+     */
+    public function forSingleAttempt(float $timeout): self
+    {
+        return new self(
+            $this->timeout > 0 ? min($this->timeout, $timeout) : $timeout,
+            $this->connectTimeout > 0 ? min($this->connectTimeout, $timeout) : $timeout,
+            0,
+            $this->retryDelay,
+            $this->rateLimitDelay,
+        );
+    }
 }

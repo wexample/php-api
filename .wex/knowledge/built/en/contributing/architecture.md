@@ -21,6 +21,10 @@ src/Common/ClientOptions.php is a readonly value object passed as the constructo
 
 `checkConnection()` requests `static::PING_PATH` (empty by default: the base URL) and answers a boolean; a subclass points it at the remote's health route.
 
+`withOptions()` gives the same client asking with other options, this one left as it is; `ClientOptions::forSingleAttempt($timeout)` gives the options of one attempt answering within a time, a shorter timeout of its own kept. Together they are what a health check asks with: php-remote's `ApiClientRemote` checks once, whatever retries the client is allowed.
+
+`ApiException::isTransientStatus()` holds the one list of the statuses saying "later" — every 5xx, and 408, 425, 429 —, public so that a transport not built on this client asks the same question: symfony-remote's remotes on Symfony's HttpClient retry by it.
+
 ### JSON and debugging
 
 `Client::requestJson()` decodes the body with `JSON_THROW_ON_ERROR` and requires an array; both failures become `ApiException`. src/Common/AbstractApiClient.php makes it public and adds two concerns:

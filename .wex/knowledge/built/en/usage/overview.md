@@ -11,4 +11,7 @@ $client = new Client(
 
 $client->checkConnection();                       // bool, never throws
 $response = $client->get('v1/things', ['query' => ['page' => 1]]);
+
+// The same client for one attempt within ten seconds: what a health check asks with.
+$once = $client->withOptions($client->getOptions()->forSingleAttempt(10));
 ```
