@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Wexample\PhpApi\Exceptions;
 
-use GuzzleHttp\Exception\GuzzleException;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 
 use function sprintf;
@@ -39,7 +39,7 @@ final class ApiException extends \RuntimeException
     public static function fromResponse(ResponseInterface $response, ?\Throwable $previous = null): self
     {
         $statusCode = $response->getStatusCode();
-        // An answer written to a file opened for writing only (`sink`) cannot be read back.
+        // A body a transport hands over as it streams may not be read back.
         $body = $response->getBody()->isReadable() ? trim((string) $response->getBody()) : '';
         $preview = $body === '' ? 'no response body' : substr($body, 0, 200);
 
@@ -65,7 +65,7 @@ final class ApiException extends \RuntimeException
     /**
      * No response came back: connection refused, DNS failure, timeout.
      */
-    public static function fromTransportFailure(GuzzleException $exception): self
+    public static function fromTransportFailure(ClientExceptionInterface $exception): self
     {
         $apiException = new self('HTTP request failed: ' . $exception->getMessage(), previous: $exception);
         $apiException->transportFailure = true;

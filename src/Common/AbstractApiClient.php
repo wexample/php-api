@@ -33,7 +33,7 @@ abstract class AbstractApiClient extends Client
      *
      * @param array<int, \SplFileInfo|resource|string|array{contents: mixed, filename?: string}> $files
      *        Each file may be a path, an SplFileInfo, an open resource, or a
-     *        Guzzle multipart part (without "name").
+     *        multipart part (RequestHelper::OPTION_MULTIPART) without its "name".
      */
     public function requestFormDataFromJson(
         string $path,

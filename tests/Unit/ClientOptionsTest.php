@@ -40,7 +40,7 @@ class ClientOptionsTest extends TestCase
 
         $client->get('things', ['timeout' => 120]);
 
-        $this->assertSame(120, $this->history[0]['options']['timeout']);
+        $this->assertSame(120.0, $this->history[0]['options']['timeout']);
     }
 
     public function testTransientFailuresAreRetriedWithDoublingDelay(): void

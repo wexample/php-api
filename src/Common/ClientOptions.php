@@ -29,6 +29,25 @@ final readonly class ClientOptions
     }
 
     /**
+     * The same options with the timeouts one request asks for, each kept when
+     * the request says nothing of it.
+     */
+    public function withTimeouts(?float $timeout, ?float $connectTimeout): self
+    {
+        if ($timeout === null && $connectTimeout === null) {
+            return $this;
+        }
+
+        return new self(
+            $timeout ?? $this->timeout,
+            $connectTimeout ?? $this->connectTimeout,
+            $this->retries,
+            $this->retryDelay,
+            $this->rateLimitDelay,
+        );
+    }
+
+    /**
      * The same options for one attempt answering within $timeout: what a health
      * check asks with, a status page never waiting on a remote that retries.
      * A shorter timeout of its own is kept.

@@ -1,6 +1,6 @@
 {
   "name": "wexample/php-api",
-  "description": "Generic JSON API client for PHP, built on Guzzle",
+  "description": "Generic JSON API client for PHP, sending through any PSR-18 client",
   "type": "library",
   "license": "MIT",
   "version": "5.1.0",
@@ -13,10 +13,16 @@
   "minimum-stability": "stable",
   "require": {
     "php": ">=8.5",
-    "guzzlehttp/guzzle": "^7.8"
+    "guzzlehttp/psr7": "^2.6",
+    "psr/http-client": "^1.0",
+    "psr/http-message": "^1.1 || ^2.0"
   },
   "require-dev": {
+    "guzzlehttp/guzzle": "^7.8",
     "phpunit/phpunit": "^13"
+  },
+  "suggest": {
+    "guzzlehttp/guzzle": "What a client sends through when it is handed nothing else (^7.8)"
   },
   "autoload": {
     "psr-4": {

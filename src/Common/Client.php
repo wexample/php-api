@@ -6,22 +6,23 @@ namespace Wexample\PhpApi\Common;
 
 use function array_merge;
 
-use GuzzleHttp\Client as GuzzleClient;
-use GuzzleHttp\ClientInterface;
-use GuzzleHttp\Exception\GuzzleException;
 use JsonException;
-
-use function ltrim;
-
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
 
 use function rtrim;
 
 use Wexample\PhpApi\Enum\HttpMethod;
 use Wexample\PhpApi\Exceptions\ApiException;
+use Wexample\PhpApi\Helper\RequestHelper;
+use Wexample\PhpApi\Helper\TransportHelper;
+use Wexample\PhpApi\Interface\TransportInterface;
 
 /**
- * Generic JSON API client built on top of Guzzle, for any remote service.
+ * Generic JSON API client, for any remote service. It builds each request
+ * (PSR-7) and sends it through a transport: any PSR-18 client, Guzzle when
+ * nothing else is handed, the HTTP client of the framework it runs in.
  *
  * @example
  * $client = new Client('https://api.example.com', 'api-key-here', options: new ClientOptions(timeout: 30));
@@ -40,7 +41,7 @@ class Client
      */
     public const string PING_PATH = '';
 
-    private ClientInterface $httpClient;
+    private ?TransportInterface $transport;
     private string $baseUrl;
     private ClientOptions $options;
     private ?float $lastRequestAt = null;
@@ -48,22 +49,22 @@ class Client
     /**
      * @param string $baseUrl Base URL of the API, e.g. https://api.example.com.
      * @param string|null $apiKey Optional API key for Bearer authentication.
-     * @param ClientInterface|null $httpClient Custom HTTP client instance (defaults to Guzzle).
+     * @param ClientInterface|TransportInterface|null $httpClient What the requests are sent through: a transport,
+     *        or a PSR-18 client — sent through as it is, Guzzle being told the options' timeouts. Guzzle when null,
+     *        looked for when the first request is sent: a client is built without any HTTP library at hand.
      * @param array<string, string> $defaultHeaders Extra headers sent with every request.
      */
     public function __construct(
         string $baseUrl,
         public readonly ?string $apiKey = null,
-        ?ClientInterface $httpClient = null,
+        ClientInterface|TransportInterface|null $httpClient = null,
         private array $defaultHeaders = [],
         ?ClientOptions $options = null,
     ) {
         $this->baseUrl = rtrim($baseUrl, '/') . '/';
         $this->options = $options ?? new ClientOptions();
 
-        $this->httpClient = $httpClient ?? new GuzzleClient([
-            'base_uri' => $this->baseUrl,
-        ]);
+        $this->transport = $httpClient === null ? null : TransportHelper::create($httpClient);
 
         if ($apiKey !== null) {
             $this->setApiKey($apiKey);
@@ -167,7 +168,7 @@ class Client
     /**
      * Performs a GET request on the  API.
      *
-     * @param array<string, mixed> $options Request options accepted by Guzzle.
+     * @param array<string, mixed> $options What the request is described by (RequestHelper::OPTIONS).
      */
     public function get(string $path, array $options = []): ResponseInterface
     {
@@ -177,7 +178,7 @@ class Client
     /**
      * Performs a POST request on the  API.
      *
-     * @param array<string, mixed> $options Request options accepted by Guzzle.
+     * @param array<string, mixed> $options What the request is described by (RequestHelper::OPTIONS).
      */
     public function post(string $path, array $options = []): ResponseInterface
     {
@@ -187,7 +188,7 @@ class Client
     /**
      * Performs a PUT request on the  API.
      *
-     * @param array<string, mixed> $options Request options accepted by Guzzle.
+     * @param array<string, mixed> $options What the request is described by (RequestHelper::OPTIONS).
      */
     public function put(string $path, array $options = []): ResponseInterface
     {
@@ -197,7 +198,7 @@ class Client
     /**
      * Performs a PATCH request on the  API.
      *
-     * @param array<string, mixed> $options Request options accepted by Guzzle.
+     * @param array<string, mixed> $options What the request is described by (RequestHelper::OPTIONS).
      */
     public function patch(string $path, array $options = []): ResponseInterface
     {
@@ -207,7 +208,7 @@ class Client
     /**
      * Performs a DELETE request on the  API.
      *
-     * @param array<string, mixed> $options Request options accepted by Guzzle.
+     * @param array<string, mixed> $options What the request is described by (RequestHelper::OPTIONS).
      */
     public function delete(string $path, array $options = []): ResponseInterface
     {
@@ -218,21 +219,19 @@ class Client
      * Sends an HTTP request using the underlying client, retrying transient
      * failures of idempotent methods as ClientOptions allows.
      *
-     * @param array<string, mixed> $options Request options accepted by Guzzle.
+     * @param array<string, mixed> $options What the request is described by (RequestHelper::OPTIONS).
      *
      * @throws ApiException When transport fails or the API replies with an error status.
      */
     public function request(HttpMethod|string $method, string $path, array $options = []): ResponseInterface
     {
         $method = HttpMethod::toValue($method);
-        $options = $this->buildRequestOptions($options);
-        $uri = ltrim($path, '/');
         // A method outside the enum (WebDAV, custom verbs) is never assumed idempotent.
         $retries = HttpMethod::tryFrom($method)?->isIdempotent() ? $this->options->retries : 0;
 
         for ($attempt = 0; ; $attempt++) {
             try {
-                return $this->send($method, $uri, $options);
+                return $this->send($method, $path, $options);
             } catch (ApiException $exception) {
                 if ($attempt >= $retries || ! $exception->isTransient()) {
                     throw $exception;
@@ -252,20 +251,25 @@ class Client
         usleep((int) round($seconds * 1_000_000));
     }
 
-    private function send(string $method, string $uri, array $options): ResponseInterface
+    private function send(string $method, string $path, array $options): ResponseInterface
     {
+        // Built for each attempt: a body sent once is not read twice.
+        $request = RequestHelper::create(
+            $method,
+            $this->baseUrl,
+            $path,
+            $this->buildHeaders($options[RequestHelper::OPTION_HEADERS] ?? []),
+            $options
+        );
+
         $this->waitForRateLimit();
 
         try {
-            $response = $this->httpClient->request($method, $uri, $options);
-        } catch (GuzzleException $exception) {
-            if (
-                $exception instanceof \GuzzleHttp\Exception\RequestException
-                && $exception->getResponse() instanceof ResponseInterface
-            ) {
-                throw ApiException::fromResponse($exception->getResponse(), $exception);
-            }
-
+            $response = ($this->transport ??= TransportHelper::create())->send($request, $this->options->withTimeouts(
+                $options[RequestHelper::OPTION_TIMEOUT] ?? null,
+                $options[RequestHelper::OPTION_CONNECT_TIMEOUT] ?? null,
+            ));
+        } catch (ClientExceptionInterface $exception) {
             throw ApiException::fromTransportFailure($exception);
         }
 
@@ -290,36 +294,6 @@ class Client
         }
 
         $this->lastRequestAt = $now;
-    }
-
-    /**
-     * @param array<string, mixed> $options
-     * @return array<string, mixed>
-     */
-    private function buildRequestOptions(array $options): array
-    {
-        $options['headers'] = $this->buildHeaders($options['headers'] ?? []);
-
-        if ($this->options->timeout > 0) {
-            $options['timeout'] ??= $this->options->timeout;
-        }
-
-        if ($this->options->connectTimeout > 0) {
-            $options['connect_timeout'] ??= $this->options->connectTimeout;
-        }
-
-        if (isset($options['multipart'])) {
-            // Let Guzzle generate the multipart boundary: a forced
-            // Content-Type (e.g. a default application/json header) would
-            // corrupt the request body declaration.
-            foreach (array_keys($options['headers']) as $name) {
-                if (strtolower($name) === 'content-type') {
-                    unset($options['headers'][$name]);
-                }
-            }
-        }
-
-        return $options;
     }
 
     /**
