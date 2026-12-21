@@ -51,7 +51,7 @@ class TransportTest extends TestCase
 
     public function testAnyPsr18ClientIsSentThroughAsItIs(): void
     {
-        $psr18 = new class() implements ClientInterface {
+        $psr18 = new class () implements ClientInterface {
             /** @var list<RequestInterface> */
             public array $requests = [];
 
@@ -78,7 +78,7 @@ class TransportTest extends TestCase
 
     public function testWhatAPsr18ClientFailsOnIsTriedAgainLikeAnyTransportFailure(): void
     {
-        $failure = new class('Connection refused') extends RuntimeException implements NetworkExceptionInterface {
+        $failure = new class ('Connection refused') extends RuntimeException implements NetworkExceptionInterface {
             public function getRequest(): RequestInterface
             {
                 throw new RuntimeException('Not asked here.');
