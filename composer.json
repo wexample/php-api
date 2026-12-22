@@ -3,7 +3,7 @@
   "description": "Generic JSON API client for PHP, sending through any PSR-18 client",
   "type": "library",
   "license": "MIT",
-  "version": "5.1.0",
+  "version": "6.0.0",
   "authors": [
     {
       "name": "Wexample",

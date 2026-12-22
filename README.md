@@ -1,8 +1,8 @@
 # php_api
 
-Version: 5.1.0
+Version: 6.0.0
 
-Generic JSON API client for PHP, built on Guzzle
+Generic JSON API client for PHP, sending through any PSR-18 client
 
 ## Table of Contents
 
@@ -10,6 +10,6 @@ Generic JSON API client for PHP, built on Guzzle
 
 # wexample/php-api
 
-Generic JSON API client for PHP, built on Guzzle.
+Generic JSON API client for PHP, sending through any PSR-18 client.
 
 ## Table of Contents
