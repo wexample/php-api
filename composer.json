@@ -21,9 +21,6 @@
     "guzzlehttp/guzzle": "^7.8",
     "phpunit/phpunit": "^13"
   },
-  "suggest": {
-    "guzzlehttp/guzzle": "What a client sends through when it is handed nothing else (^7.8)"
-  },
   "autoload": {
     "psr-4": {
       "Wexample\\PhpApi\\": "src/"
