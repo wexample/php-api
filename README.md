@@ -1,6 +1,6 @@
-# php_api
+# php-api
 
-Version: 6.0.2
+Version: 6.0.3
 
 Generic JSON API client for PHP, sending through any PSR-18 client
 
